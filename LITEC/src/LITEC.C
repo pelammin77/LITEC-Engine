@@ -373,7 +373,6 @@ void LITEC_Update()
         -funktiossa, jotta Nuklear piirretään vasta glClear-kutsun jälkeen.
     */
 }
-
 void LITEC_Render()
 {
     if (window == NULL)
@@ -382,32 +381,54 @@ void LITEC_Render()
     }
 
     /*
-        Renderer hoitaa nyt ruudun tyhjennyksen.
+        Aloitetaan uusi renderöintiframe.
 
-        Aiemmin tämä tehtiin näin:
-            Window_Render(window);
-
-        Window_Render kutsui lopulta GLFWWindow_Render-funktiota,
-        jossa oli glViewport, glClearColor ja glClear.
-
-        Nyt clear-vastuu siirretään LitecRendererille.
+        Tällä hetkellä BeginFrame voi olla tyhjä, mutta myöhemmin tänne voi tulla:
+            - viewportin päivitys
+            - frame-statistiikan nollaus
+            - OpenGL-render state setup
     */
     LitecRenderer_BeginFrame();
+
+    /*
+        Tyhjennetään ruutu.
+
+        Tämä pitää tehdä ennen mitään piirtämistä.
+        Jos glClear tehtäisiin kolmion tai GUI:n jälkeen,
+        se pyyhkisi ne pois ruudulta.
+    */
     LitecRenderer_Clear(0.08f, 0.09f, 0.11f, 1.0f);
 
     /*
+        Piirretään varsinainen scene / render-test.
+
+        Tässä vaiheessa piirretään ensimmäinen kolmio.
+
+        Tärkeää:
+            - tämä tapahtuu clearin jälkeen
+            - tämä tapahtuu ennen GUI-layeria
+
+        Näin kolmio jää taustalle ja GUI piirretään sen päälle.
+    */
+    LitecRenderer_Render();
+
+    /*
         Tässä vaiheessa deltaTime on vielä 0.0f.
-        Myöhemmin tähän voidaan tehdä oikea ajastus.
+        Myöhemmin tähän kannattaa tehdä oikea ajastus.
     */
     float deltaTime = 0.0f;
 
     /*
-        Päivitetään/piirretään layerit rendererin clear-kutsun jälkeen.
+        Päivitetään/piirretään layerit rendererin scene-piirron jälkeen.
 
-        Tämä on tärkeää Nuklearille:
-            - LitecRenderer_Clear tekee glClear-kutsun
-            - GuiLayer piirtää Nuklear GUI:n
-            - glfwSwapBuffers näyttää lopputuloksen
+        GuiLayer piirtää Nuklear GUI:n tässä vaiheessa.
+
+        Lopullinen järjestys on siis:
+
+            1. Clear
+            2. Scene / triangle
+            3. GUI overlay
+            4. Swap buffers
     */
     for (unsigned int i = 0; i < LayerStack_GetCount(&layerStack); i++)
     {
@@ -423,18 +444,21 @@ void LITEC_Render()
         Rendererille annetaan mahdollisuus tehdä frame-kohtainen lopetus.
 
         Tällä hetkellä OpenGLRenderer_EndFrame voi olla tyhjä,
-        mutta myöhemmin siihen voidaan lisätä esimerkiksi debug-statistiikkaa
-        tai muuta renderöinnin jälkikäsittelyä.
+        mutta myöhemmin siihen voidaan lisätä esimerkiksi:
+            - debug-statistiikkaa
+            - render staten palautusta
+            - jälkikäsittelyyn liittyviä vaiheita
     */
     LitecRenderer_EndFrame();
 
     /*
+        Näytetään valmis frame ruudulla.
+
         Bufferien vaihto kuuluu edelleen ikkunakerrokselle / GLFW:lle.
         Renderer ei kutsu GLFWWindow_Render-funktiota.
     */
     glfwSwapBuffers(window->glfwWindow);
 }
-
 void LITEC_Shutdown()
 {
     EngineEvent engineShutdownEvent;

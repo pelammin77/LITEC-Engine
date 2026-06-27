@@ -45,6 +45,7 @@ int LitecRenderer_Init(LitecRendererBackend backend)
     return 1;
 }
 
+
 void LitecRenderer_Shutdown(void)
 {
     if (!s_initialized)
@@ -73,6 +74,7 @@ void LitecRenderer_Shutdown(void)
     print_info("LitecRenderer shutdown");
 }
 
+
 void LitecRenderer_BeginFrame(void)
 {
     if (!s_initialized)
@@ -96,6 +98,7 @@ void LitecRenderer_BeginFrame(void)
     }
 }
 
+
 void LitecRenderer_Clear(float r, float g, float b, float a)
 {
     if (!s_initialized)
@@ -108,6 +111,39 @@ void LitecRenderer_Clear(float r, float g, float b, float a)
     case LITEC_RENDERER_BACKEND_OPENGL:
     {
         OpenGLRenderer_Clear(r, g, b, a);
+        break;
+    }
+
+    case LITEC_RENDERER_BACKEND_NONE:
+    default:
+    {
+        break;
+    }
+    }
+}
+
+
+void LitecRenderer_Render(void)
+{
+    if (!s_initialized)
+    {
+        return;
+    }
+
+    /*
+        Tämä on rendererin yleinen render-kutsu.
+
+        LITEC_Render() kutsuu tätä kerran framessa clearin jälkeen
+        ja ennen GUI-layerien piirtämistä.
+
+        Tällä hetkellä tämä piirtää OpenGL-backendin testikolmion.
+        Myöhemmin tähän voidaan ohjata oikea scene renderer.
+    */
+    switch (s_backend)
+    {
+    case LITEC_RENDERER_BACKEND_OPENGL:
+    {
+        OpenGLRenderer_Render();
         break;
     }
 
@@ -143,10 +179,12 @@ void LitecRenderer_EndFrame(void)
     }
 }
 
+
 LitecRendererBackend LitecRenderer_GetBackend(void)
 {
     return s_backend;
 }
+
 
 int LitecRenderer_IsInitialized(void)
 {

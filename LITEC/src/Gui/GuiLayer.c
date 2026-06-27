@@ -21,20 +21,27 @@
 
 #define GUI_PADDING            6.0f
 #define GUI_TOOLBAR_HEIGHT    40.0f
-#define GUI_SCENE_WIDTH      260.0f
-#define GUI_INSPECTOR_WIDTH  300.0f
-#define GUI_CONSOLE_HEIGHT   180.0f
+#define GUI_DEBUG_WIDTH      300.0f
+#define GUI_DEBUG_HEIGHT     150.0f
 
 
-static int s_selectedEntity = 0;
+static int s_showGui = 1;
 static int s_showGrid = 1;
 static int s_showStats = 1;
+static int s_editorMode = 1;
 
-static float s_positionX = 0.0f;
-static float s_positionY = 0.0f;
-static float s_scaleX = 1.0f;
-static float s_scaleY = 1.0f;
-static float s_rotation = 0.0f;
+
+/*
+    Tässä vaiheessa GUI pidetään tarkoituksella kevyenä.
+
+    Tarkoitus:
+        - yläreunaan pieni toolbar
+        - vasempaan alakulmaan pieni debug-paneeli
+        - keskialue jää vapaaksi renderer-testille
+
+    Näin kolmio voidaan piirtää ensin OpenGL:llä ja GUI sen jälkeen.
+    Kolmio ei jää isojen Nuklear-paneelien taakse piiloon.
+*/
 
 
 static void GuiLayer_OnAttach(Layer* layer)
@@ -77,21 +84,6 @@ static void GuiLayer_OnDetach(Layer* layer)
 }
 
 
-static const char* GuiLayer_GetSelectedEntityName(void)
-{
-    switch (s_selectedEntity)
-    {
-    case 0: return "Main Camera";
-    case 1: return "Player";
-    case 2: return "Enemy";
-    case 3: return "Light";
-    case 4: return "Tilemap";
-    case 5: return "UI Root";
-    default: return "Unknown";
-    }
-}
-
-
 static void GuiLayer_DrawToolbar(struct nk_context* ctx, float x, float y, float w, float h)
 {
     nk_flags flags =
@@ -119,6 +111,7 @@ static void GuiLayer_DrawToolbar(struct nk_context* ctx, float x, float y, float
 
         if (nk_button_label(ctx, "Play"))
         {
+            s_editorMode = 0;
             print_info("Toolbar: Play clicked");
         }
 
@@ -129,6 +122,7 @@ static void GuiLayer_DrawToolbar(struct nk_context* ctx, float x, float y, float
 
         if (nk_button_label(ctx, "Stop"))
         {
+            s_editorMode = 1;
             print_info("Toolbar: Stop clicked");
         }
 
@@ -140,86 +134,22 @@ static void GuiLayer_DrawToolbar(struct nk_context* ctx, float x, float y, float
 }
 
 
-static void GuiLayer_DrawSceneHierarchy(struct nk_context* ctx, float x, float y, float w, float h)
+static void GuiLayer_DrawDebugPanel(struct nk_context* ctx, float x, float y, float w, float h)
 {
     nk_flags flags =
         NK_WINDOW_BORDER |
         NK_WINDOW_TITLE |
-        NK_WINDOW_NO_SCROLLBAR;
+        NK_WINDOW_NO_SCROLLBAR |
+        NK_WINDOW_MOVABLE;
 
-    if (nk_begin(ctx, "Scene Hierarchy", nk_rect(x, y, w, h), flags))
+    if (nk_begin(ctx, "Debug", nk_rect(x, y, w, h), flags))
     {
-        nk_layout_row_dynamic(ctx, 24, 1);
-        nk_label(ctx, "Current Scene: SandboxScene", NK_TEXT_LEFT);
+        nk_layout_row_dynamic(ctx, 22, 1);
+        nk_label(ctx, "Litec renderer test", NK_TEXT_LEFT);
 
-        nk_layout_row_dynamic(ctx, 8, 1);
-        nk_spacing(ctx, 1);
-
-        float groupHeight = h - 80.0f;
-        if (groupHeight < 60.0f)
-        {
-            groupHeight = 60.0f;
-        }
-
-        nk_layout_row_dynamic(ctx, groupHeight, 1);
-
-        if (nk_group_begin(ctx, "SceneItems", NK_WINDOW_BORDER))
-        {
-            nk_layout_row_dynamic(ctx, 24, 1);
-
-            if (nk_button_label(ctx, "Main Camera"))
-            {
-                s_selectedEntity = 0;
-            }
-
-            if (nk_button_label(ctx, "Player"))
-            {
-                s_selectedEntity = 1;
-            }
-
-            if (nk_button_label(ctx, "Enemy"))
-            {
-                s_selectedEntity = 2;
-            }
-
-            if (nk_button_label(ctx, "Light"))
-            {
-                s_selectedEntity = 3;
-            }
-
-            if (nk_button_label(ctx, "Tilemap"))
-            {
-                s_selectedEntity = 4;
-            }
-
-            if (nk_button_label(ctx, "UI Root"))
-            {
-                s_selectedEntity = 5;
-            }
-
-            nk_group_end(ctx);
-        }
-    }
-
-    nk_end(ctx);
-}
-
-
-static void GuiLayer_DrawViewport(struct nk_context* ctx, float x, float y, float w, float h)
-{
-    nk_flags flags =
-        NK_WINDOW_BORDER |
-        NK_WINDOW_TITLE |
-        NK_WINDOW_NO_SCROLLBAR;
-
-    if (nk_begin(ctx, "Game / Scene Viewport", nk_rect(x, y, w, h), flags))
-    {
-        nk_layout_row_dynamic(ctx, 24, 1);
-        nk_label(ctx, "Scene render target will be drawn here later.", NK_TEXT_CENTERED);
-
-        nk_layout_row_dynamic(ctx, 24, 2);
+        nk_layout_row_dynamic(ctx, 22, 2);
         nk_label(ctx, "Mode:", NK_TEXT_LEFT);
-        nk_label(ctx, "Editor", NK_TEXT_LEFT);
+        nk_label(ctx, s_editorMode ? "Editor" : "Play", NK_TEXT_LEFT);
 
         nk_label(ctx, "Grid:", NK_TEXT_LEFT);
         nk_label(ctx, s_showGrid ? "On" : "Off", NK_TEXT_LEFT);
@@ -227,137 +157,18 @@ static void GuiLayer_DrawViewport(struct nk_context* ctx, float x, float y, floa
         nk_label(ctx, "Stats:", NK_TEXT_LEFT);
         nk_label(ctx, s_showStats ? "On" : "Off", NK_TEXT_LEFT);
 
-        float viewportAreaHeight = h - 135.0f;
-        if (viewportAreaHeight < 80.0f)
-        {
-            viewportAreaHeight = 80.0f;
-        }
-
-        nk_layout_row_dynamic(ctx, viewportAreaHeight, 1);
-
-        if (nk_group_begin(ctx, "ViewportArea", NK_WINDOW_BORDER | NK_WINDOW_NO_SCROLLBAR))
-        {
-            nk_layout_row_dynamic(ctx, 28, 1);
-            nk_spacing(ctx, 1);
-            nk_label(ctx, "[ Rendered scene will appear here ]", NK_TEXT_CENTERED);
-            nk_spacing(ctx, 1);
-
-            nk_group_end(ctx);
-        }
-    }
-
-    nk_end(ctx);
-}
-
-
-static void GuiLayer_DrawConsole(struct nk_context* ctx, float x, float y, float w, float h)
-{
-    nk_flags flags =
-        NK_WINDOW_BORDER |
-        NK_WINDOW_TITLE |
-        NK_WINDOW_NO_SCROLLBAR;
-
-    if (nk_begin(ctx, "Console", nk_rect(x, y, w, h), flags))
-    {
-        float consoleLogHeight = h - 70.0f;
-        if (consoleLogHeight < 60.0f)
-        {
-            consoleLogHeight = 60.0f;
-        }
-
-        nk_layout_row_dynamic(ctx, consoleLogHeight, 1);
-
-        if (nk_group_begin(ctx, "ConsoleLog", NK_WINDOW_BORDER))
-        {
-            nk_layout_row_dynamic(ctx, 20, 1);
-
-            nk_label(ctx, "[INFO] Litec engine started", NK_TEXT_LEFT);
-            nk_label(ctx, "[INFO] GuiLayer attached", NK_TEXT_LEFT);
-            nk_label(ctx, "[INFO] Nuklear backend initialized", NK_TEXT_LEFT);
-            nk_label(ctx, "[DEBUG] Waiting for renderer integration...", NK_TEXT_LEFT);
-
-            nk_group_end(ctx);
-        }
-
-        nk_layout_row_dynamic(ctx, 26, 3);
-
-        if (nk_button_label(ctx, "Clear"))
-        {
-            print_info("Console: Clear clicked");
-        }
-
-        if (nk_button_label(ctx, "Copy"))
-        {
-            print_info("Console: Copy clicked");
-        }
-
-        if (nk_button_label(ctx, "Filter"))
-        {
-            print_info("Console: Filter clicked");
-        }
-    }
-
-    nk_end(ctx);
-}
-
-
-static void GuiLayer_DrawInspector(struct nk_context* ctx, float x, float y, float w, float h)
-{
-    nk_flags flags =
-        NK_WINDOW_BORDER |
-        NK_WINDOW_TITLE |
-        NK_WINDOW_NO_SCROLLBAR;
-
-    if (nk_begin(ctx, "Inspector", nk_rect(x, y, w, h), flags))
-    {
-        nk_layout_row_dynamic(ctx, 22, 1);
-        nk_label(ctx, "Selected Entity:", NK_TEXT_LEFT);
-        nk_label(ctx, GuiLayer_GetSelectedEntityName(), NK_TEXT_LEFT);
-
-        nk_layout_row_dynamic(ctx, 8, 1);
-        nk_spacing(ctx, 1);
-
-        nk_layout_row_dynamic(ctx, 22, 1);
-        nk_label(ctx, "Transform", NK_TEXT_LEFT);
-
-        nk_layout_row_dynamic(ctx, 24, 1);
-        nk_property_float(ctx, "#Pos X:", -10000.0f, &s_positionX, 10000.0f, 0.1f, 0.1f);
-        nk_property_float(ctx, "#Pos Y:", -10000.0f, &s_positionY, 10000.0f, 0.1f, 0.1f);
-        nk_property_float(ctx, "#Scale X:", 0.0f, &s_scaleX, 1000.0f, 0.1f, 0.1f);
-        nk_property_float(ctx, "#Scale Y:", 0.0f, &s_scaleY, 1000.0f, 0.1f, 0.1f);
-        nk_property_float(ctx, "#Rotation:", -360.0f, &s_rotation, 360.0f, 1.0f, 1.0f);
-
         nk_layout_row_dynamic(ctx, 8, 1);
         nk_spacing(ctx, 1);
 
         nk_layout_row_dynamic(ctx, 24, 1);
-        nk_checkbox_label(ctx, "Show Grid", &s_showGrid);
-        nk_checkbox_label(ctx, "Show Stats", &s_showStats);
-
-        nk_layout_row_dynamic(ctx, 28, 2);
-
-        if (nk_button_label(ctx, "Apply"))
-        {
-            print_info("Inspector: Apply clicked");
-        }
-
-        if (nk_button_label(ctx, "Reset"))
-        {
-            s_positionX = 0.0f;
-            s_positionY = 0.0f;
-            s_scaleX = 1.0f;
-            s_scaleY = 1.0f;
-            s_rotation = 0.0f;
-
-            print_info("Inspector: Transform reset");
-        }
+        nk_label(ctx, "Triangle should be visible behind GUI.", NK_TEXT_LEFT);
     }
 
     nk_end(ctx);
 }
 
 
-static void GuiLayer_DrawEditorLayout(struct nk_context* ctx, int windowWidth, int windowHeight)
+static void GuiLayer_DrawSimpleEditorLayout(struct nk_context* ctx, int windowWidth, int windowHeight)
 {
     if (ctx == NULL)
     {
@@ -366,62 +177,35 @@ static void GuiLayer_DrawEditorLayout(struct nk_context* ctx, int windowWidth, i
 
     float pad = GUI_PADDING;
     float toolbarH = GUI_TOOLBAR_HEIGHT;
-    float sceneW = GUI_SCENE_WIDTH;
-    float inspectorW = GUI_INSPECTOR_WIDTH;
-    float consoleH = GUI_CONSOLE_HEIGHT;
 
     float fullW = (float)windowWidth;
     float fullH = (float)windowHeight;
 
-    if (fullW < 800.0f)
+    if (fullW < 640.0f)
     {
-        fullW = 800.0f;
+        fullW = 640.0f;
     }
 
-    if (fullH < 500.0f)
+    if (fullH < 360.0f)
     {
-        fullH = 500.0f;
+        fullH = 360.0f;
     }
 
     float toolbarX = pad;
     float toolbarY = pad;
     float toolbarW = fullW - (pad * 2.0f);
 
-    float topY = toolbarY + toolbarH + pad;
-
-    float sceneX = pad;
-    float sceneY = topY;
-    float sceneH = fullH - topY - consoleH - (pad * 2.0f);
-
-    float viewportX = sceneX + sceneW + pad;
-    float viewportY = topY;
-    float viewportW = fullW - sceneW - (pad * 3.0f);
-    float viewportH = sceneH;
-
-    float consoleX = pad;
-    float consoleY = fullH - consoleH - pad;
-    float consoleW = fullW - inspectorW - (pad * 3.0f);
-
-    float inspectorX = fullW - inspectorW - pad;
-    float inspectorY = consoleY;
-    float inspectorH = consoleH;
-
-    if (sceneH < 120.0f)
-    {
-        sceneH = 120.0f;
-        viewportH = sceneH;
-    }
-
-    if (viewportW < 220.0f)
-    {
-        viewportW = 220.0f;
-    }
+    float debugX = pad;
+    float debugY = fullH - GUI_DEBUG_HEIGHT - pad;
+    float debugW = GUI_DEBUG_WIDTH;
+    float debugH = GUI_DEBUG_HEIGHT;
 
     GuiLayer_DrawToolbar(ctx, toolbarX, toolbarY, toolbarW, toolbarH);
-    GuiLayer_DrawSceneHierarchy(ctx, sceneX, sceneY, sceneW, sceneH);
-    GuiLayer_DrawViewport(ctx, viewportX, viewportY, viewportW, viewportH);
-    GuiLayer_DrawConsole(ctx, consoleX, consoleY, consoleW, consoleH);
-    GuiLayer_DrawInspector(ctx, inspectorX, inspectorY, inspectorW, inspectorH);
+
+    if (s_showStats)
+    {
+        GuiLayer_DrawDebugPanel(ctx, debugX, debugY, debugW, debugH);
+    }
 }
 
 
@@ -449,6 +233,11 @@ static void GuiLayer_OnUpdate(Layer* layer, float deltaTime)
         return;
     }
 
+    if (!s_showGui)
+    {
+        return;
+    }
+
     int windowWidth = 1280;
     int windowHeight = 720;
 
@@ -463,7 +252,7 @@ static void GuiLayer_OnUpdate(Layer* layer, float deltaTime)
 
     if (ctx != NULL)
     {
-        GuiLayer_DrawEditorLayout(ctx, windowWidth, windowHeight);
+        GuiLayer_DrawSimpleEditorLayout(ctx, windowWidth, windowHeight);
     }
 
     NuklearBackend_EndFrame(&guiLayer->backend);
@@ -481,11 +270,9 @@ static void GuiLayer_OnEvent(Layer* layer, Event* event)
 
     if (event->type == EVENT_MOUSE_MOVED)
     {
-        print_info("GuiLayer received mouse moved event");
-
         /*
-            Tätä ei kannata vielä ottaa pysyvästi käyttöön ennen kuin
-            Nuklearin input-logiikka on mukana.
+            Ei tulosteta mouse move -eventtiä jatkuvasti,
+            koska se täyttää konsolin todella nopeasti.
 
             Myöhemmin:
                 - jos GUI haluaa hiiren, event->handled = 1

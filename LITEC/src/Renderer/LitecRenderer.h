@@ -12,6 +12,7 @@ typedef enum LitecRendererBackend
 
 int LitecRenderer_Init(LitecRendererBackend backend);
 void LitecRenderer_Shutdown(void);
+void LitecRenderer_Render(void);
 
 void LitecRenderer_BeginFrame(void);
 void LitecRenderer_Clear(float r, float g, float b, float a);
